@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>半球时钟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #e5e5e5;
+            font-family: 'Arial', sans-serif;
+        }
+
+        .clock-container {
+            width: 480px;
+            height: 480px;
+            position: relative;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="clock-container">
+        <canvas id="clockCanvas" width="480" height="480"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('clockCanvas');
+        const ctx = canvas.getContext('2d');
+        const centerX = 240;
+        const centerY = 240;
+        const sphereRadius = 215;
+
+        function drawClock() {
+            ctx.clearRect(0, 0, 480, 480);
+            
+            // 1. 绘制白色球体
+            drawSphere();
+            
+            // 2. 绘制黑色表盘
+            drawDial();
+            
+            // 3. 绘制球体前景遮罩（模拟半球凹陷效果）
+            drawForegroundMask();
+            
+            requestAnimationFrame(drawClock);
+        }
+
+        function drawSphere() {
+            const gradient = ctx.createRadialGradient(170, 160, 40, 300, 320, 350);
+            gradient.addColorStop(0, '#ffffff');
+            gradient.addColorStop(0.3, '#f5f5f5');
+            gradient.addColorStop(0.6, '#e8e8e8');
+            gradient.addColorStop(0.85, '#d8d8d8');
+            gradient.addColorStop(1, '#c5c5c5');
+            
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, sphereRadius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+        }
+
+        function drawDial() {
+            const dialCenterX = centerX;
+            const dialCenterY = centerY - 15;
+            const dialRadius = 165;
+            
+            // 黑色表盘
+            const dialGradient = ctx.createRadialGradient(
+                dialCenterX - 25, dialCenterY - 35, 25,
+                dialCenterX, dialCenterY, dialRadius
+            );
+            dialGradient.addColorStop(0, '#252525');
+            dialGradient.addColorStop(0.4, '#1a1a1a');
+            dialGradient.addColorStop(1, '#0c0c0c');
+            
+            ctx.beginPath();
+            ctx.arc(dialCenterX, dialCenterY, dialRadius, 0, Math.PI * 2);
+            ctx.fillStyle = dialGradient;
+            ctx.fill();
+            
+            // 刻度
+            const outerRadius = dialRadius - 8;
+            const majorInner = outerRadius - 15;
+            const minorInner = outerRadius - 8;
+            
+            for (let i = 0; i < 60; i++) {
+                const angle = ((i * 6) - 90) * Math.PI / 180;
+                const isMajor = i % 5 === 0;
+                const inner = isMajor ? majorInner : minorInner;
+                
+                const x1 = dialCenterX + Math.cos(angle) * inner;
+                const y1 = dialCenterY + Math.sin(angle) * inner;
+                const x2 = dialCenterX + Math.cos(angle) * outerRadius;
+                const y2 = dialCenterY + Math.sin(angle) * outerRadius;
+                
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.strokeStyle = isMajor ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.35)';
+                ctx.lineWidth = isMajor ? 2 : 1;
+                ctx.stroke();
+            }
+            
+            // 分钟数字
+            ctx.font = '11px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            
+            const minuteRadius = 130;
+            for (let i = 0; i < 60; i += 5) {
+                const num = i === 0 ? 60 : i;
+                const angle = ((i * 6) - 90) * Math.PI / 180;
+                const x = dialCenterX + Math.cos(angle) * minuteRadius;
+                const y = dialCenterY + Math.sin(angle) * minuteRadius;
+                ctx.fillText(num.toString(), x, y);
+            }
+            
+            // 小时数字
+            ctx.font = 'bold 22px Arial';
+            ctx.fillStyle = 'white';
+            
+            const hourRadius = 105;
+            for (let h = 1; h <= 12; h++) {
+                const angle = ((h * 30) - 90) * Math.PI / 180;
+                const x = dialCenterX + Math.cos(angle) * hourRadius;
+                const y = dialCenterY + Math.sin(angle) * hourRadius;
+                ctx.fillText(h.toString(), x, y);
+            }
+            
+            // 指针
+            const now = new Date();
+            const hours = now.getHours() % 12;
+            const minutes = now.getMinutes();
+            const hourAngle = ((hours * 30) + (minutes * 0.5) - 90) * Math.PI / 180;
+            
+            ctx.save();
+            ctx.translate(dialCenterX, dialCenterY);
+            ctx.rotate(hourAngle);
+            
+            ctx.beginPath();
+            ctx.moveTo(-15, 0);
+            ctx.lineTo(90, 0);
+            ctx.strokeStyle = '#e53935';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            
+            ctx.restore();
+            
+            // 中心点
+            ctx.beginPath();
+            ctx.arc(dialCenterX, dialCenterY, 9, 0, Math.PI * 2);
+            ctx.fillStyle = '#e53935';
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.arc(dialCenterX, dialCenterY, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fill();
+        }
+
+        function drawForegroundMask() {
+            ctx.save();
+            
+            // 裁剪到球体范围内
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, sphereRadius, 0, Math.PI * 2);
+            ctx.clip();
+            
+            // 底部白色遮罩 - 大弧形覆盖底部
+            const bottomGradient = ctx.createRadialGradient(
+                centerX, centerY + 280, 100,
+                centerX, centerY + 120, 200
+            );
+            bottomGradient.addColorStop(0, '#f2f2f2');
+            bottomGradient.addColorStop(0.3, '#eaeaea');
+            bottomGradient.addColorStop(0.6, '#e0e0e0');
+            bottomGradient.addColorStop(1, '#d5d5d5');
+            
+            ctx.beginPath();
+            ctx.moveTo(centerX - 300, centerY + 130);
+            ctx.quadraticCurveTo(centerX, centerY + 280, centerX + 300, centerY + 130);
+            ctx.lineTo(centerX + 300, centerY + 350);
+            ctx.lineTo(centerX - 300, centerY + 350);
+            ctx.closePath();
+            ctx.fillStyle = bottomGradient;
+            ctx.fill();
+            
+            ctx.restore();
+            
+            // 顶部高光
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, sphereRadius, 0, Math.PI * 2);
+            ctx.clip();
+            
+            const topGradient = ctx.createRadialGradient(
+                centerX - 30, centerY - 190, 10,
+                centerX - 10, centerY - 160, 70
+            );
+            topGradient.addColorStop(0, 'rgba(255,255,255,0.85)');
+            topGradient.addColorStop(0.5, 'rgba(250,250,250,0.4)');
+            topGradient.addColorStop(1, 'rgba(245,245,245,0)');
+            
+            ctx.beginPath();
+            ctx.ellipse(centerX - 20, centerY - 185, 55, 20, -0.1, 0, Math.PI * 2);
+            ctx.fillStyle = topGradient;
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        // 启动时钟
+        drawClock();
+    </script>
+</body>
+</html>
